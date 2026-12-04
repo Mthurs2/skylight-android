@@ -155,11 +155,29 @@ interface JetOpts {
   straight?: boolean;
 }
 
+/** Append the fuselage path on WebViews that predate Canvas roundRect. */
+function appendRoundedRect(
+  ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, radius: number,
+): void {
+  if (typeof ctx.roundRect === "function") {
+    ctx.roundRect(x, y, w, h, radius);
+    return;
+  }
+  const r = Math.min(radius, w / 2, h / 2);
+  const right = x + w, bottom = y + h;
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(right, y, right, bottom, r);
+  ctx.arcTo(right, bottom, x, bottom, r);
+  ctx.arcTo(x, bottom, x, y, r);
+  ctx.arcTo(x, y, right, y, r);
+  ctx.closePath();
+}
+
 /** Trace fuselage + swept (or straight) wings + tailplane into the current path. */
 function jetBody(ctx: CanvasRenderingContext2D, s: number, o: JetOpts): void {
   const sweep = o.straight ? 0.18 : 0.54; // wing leading-edge sweep depth
   ctx.beginPath();
-  ctx.roundRect((-o.fw * s) / 2, o.nose * s, o.fw * s, (o.tail - o.nose) * s, (o.fw * s) / 2);
+  appendRoundedRect(ctx, (-o.fw * s) / 2, o.nose * s, o.fw * s, (o.tail - o.nose) * s, (o.fw * s) / 2);
   // Main wings.
   ctx.moveTo(-0.09 * s, -0.02 * s);
   ctx.lineTo(-o.span * s, sweep * s);
@@ -204,7 +222,7 @@ function fillAndEngines(
 /** Small high-wing single (Cessna-like). */
 function lightBody(ctx: CanvasRenderingContext2D, s: number): void {
   ctx.beginPath();
-  ctx.roundRect(-0.11 * s, -0.85 * s, 0.22 * s, 1.7 * s, 0.11 * s);
+  appendRoundedRect(ctx, -0.11 * s, -0.85 * s, 0.22 * s, 1.7 * s, 0.11 * s);
   // Straight high wings.
   ctx.moveTo(-0.1 * s, -0.34 * s);
   ctx.lineTo(-1.0 * s, -0.18 * s);
@@ -231,7 +249,7 @@ function lightBody(ctx: CanvasRenderingContext2D, s: number): void {
 function gliderBody(ctx: CanvasRenderingContext2D, s: number): void {
   ctx.beginPath();
   // Slender fuselage, pointed nose.
-  ctx.roundRect(-0.07 * s, -0.92 * s, 0.14 * s, 1.7 * s, 0.07 * s);
+  appendRoundedRect(ctx, -0.07 * s, -0.92 * s, 0.14 * s, 1.7 * s, 0.07 * s);
   // Long, thin, near-straight wings (high aspect ratio).
   ctx.moveTo(-0.06 * s, -0.18 * s);
   ctx.lineTo(-1.55 * s, -0.02 * s);

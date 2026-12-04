@@ -1242,20 +1242,24 @@ export class Renderer {
     const s = cfg.glyphSizePx * GLYPH_SCALE[kind] * v.sizeScale * hoverMul;
 
     ctx.save();
-    ctx.translate(v.p.x, v.p.y);
-    ctx.rotate(v.heading + Math.PI / 2);
+    try {
+      ctx.translate(v.p.x, v.p.y);
+      ctx.rotate(v.heading + Math.PI / 2);
 
-    // Soft halo — restrained so the silhouette reads as an aircraft.
-    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.7);
-    halo.addColorStop(0, rgba(color, 0.16 * v.alpha));
-    halo.addColorStop(1, rgba(color, 0));
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, s * 1.7, 0, Math.PI * 2);
-    ctx.fill();
+      // Soft halo — restrained so the silhouette reads as an aircraft.
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, s * 1.7);
+      halo.addColorStop(0, rgba(color, 0.16 * v.alpha));
+      halo.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, s * 1.7, 0, Math.PI * 2);
+      ctx.fill();
 
-    drawAircraftGlyph(ctx, kind, s, color, v.alpha, this.frameT, hexSeed(v.tr.ac.hex));
-    ctx.restore();
+      drawAircraftGlyph(ctx, kind, s, color, v.alpha, this.frameT, hexSeed(v.tr.ac.hex));
+    } finally {
+      // A drawing failure must not leave a rotated canvas state for later frames.
+      ctx.restore();
+    }
   }
 
   // --- labels: restrained typography, nearest only ---

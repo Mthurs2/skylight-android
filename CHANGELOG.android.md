@@ -2,6 +2,9 @@
 
 ## Unreleased: projector compatibility
 
+- Render wings and fuselages on older Android WebViews without Canvas roundRect.
+- Keep glyph rotation from leaking into later frames if a canvas operation fails.
+
 - Reset the canvas transform at the start of each frame and disable Pi keyboard
   calibration shortcuts on Android.
 - Add optional software canvas rendering for projector WebViews with visual glitches.

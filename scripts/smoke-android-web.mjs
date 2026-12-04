@@ -45,6 +45,13 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await page.addInitScript(() => {
+    // Simulate a factory projector WebView with the older Canvas API.
+    Object.defineProperty(CanvasRenderingContext2D.prototype, "roundRect", { value: undefined });
+    const originalArcTo = CanvasRenderingContext2D.prototype.arcTo;
+    CanvasRenderingContext2D.prototype.arcTo = function (...args) {
+      window.skylightTestLegacyAircraft = true;
+      return originalArcTo.apply(this, args);
+    };
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, options) {
       if (type === "2d" && options?.willReadFrequently === true) window.skylightTestSoftwareCanvas = true;
@@ -82,6 +89,7 @@ try {
   await page.getByRole("link", { name: "Back to sky" }).click();
   await page.locator("canvas").waitFor();
   await page.waitForFunction(() => window.skylightTestSoftwareCanvas === true);
+  await page.waitForFunction(() => window.skylightTestLegacyAircraft === true);
   assert.ok(aircraftRequests >= 3);
   assert.deepEqual(errors, []);
   console.log("Packaged web smoke passed: display/settings, D-pad focus, local airports, config persistence, feed and recovery.");
