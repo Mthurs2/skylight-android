@@ -223,6 +223,7 @@ export class Renderer {
 
   // Sky layer state.
   private tles: Tle[] = [];
+  private tleTimer: ReturnType<typeof setInterval> | undefined;
   private sky: Sky = { stars: [], sats: [], planets: [] };
   private skyComputedAt = 0;
   private skyOffsetUsed = NaN;
@@ -244,7 +245,11 @@ export class Renderer {
     private canvas: HTMLCanvasElement,
     private getConfig: () => Config,
   ) {
-    const ctx = canvas.getContext("2d", { alpha: false });
+    // Some projector WebViews have GPU raster bugs. Select the software hint
+    // before the first getContext call; opening the display from Settings
+    // creates a fresh canvas with the saved preference.
+    const software = isAndroid && this.getConfig().androidSoftwareCanvas === true;
+    const ctx = canvas.getContext("2d", { alpha: false, ...(software ? { willReadFrequently: true } : {}) });
     if (!ctx) throw new Error("2D canvas context unavailable");
     this.ctx = ctx;
     this.resize();
@@ -252,14 +257,17 @@ export class Renderer {
 
   start(): void {
     void this.fetchTles();
-    setInterval(() => void this.fetchTles(), 3600_000);
+    this.tleTimer = setInterval(() => void this.fetchTles(), 3600_000);
     const loop = (now: number) => {
       this.raf = requestAnimationFrame(loop);
       // Cap to maxFps via an accumulator: advance a running "due" time by whole
       // frame intervals so the cadence stays anchored to a schedule (even
       // pacing, no drift) rather than to actual draw timestamps. fps <= 0 means
       // uncapped — draw on every rAF tick.
-      const fps = this.getConfig().maxFps;
+      const cfg = this.getConfig();
+      const fps = isAndroid && cfg.androidSoftwareCanvas
+        ? (cfg.maxFps > 0 ? Math.min(cfg.maxFps, 20) : 20)
+        : cfg.maxFps;
       if (fps > 0) {
         const interval = 1000 / fps;
         if (this.nextFrameDue === 0) this.nextFrameDue = now;
@@ -337,6 +345,8 @@ export class Renderer {
   }
   stop(): void {
     cancelAnimationFrame(this.raf);
+    clearInterval(this.tleTimer);
+    this.tleTimer = undefined;
   }
 
   resize(): void {
@@ -471,6 +481,9 @@ export class Renderer {
       this.resize();
     }
 
+    // Each frame starts with only the scale needed for device pixels.
+    // Never let a previous glyph or label transform affect the full field.
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = cfg.palette.bg;
     ctx.fillRect(0, 0, this.w, this.h);
 

@@ -47,6 +47,12 @@ at runtime. The projector needs an internet connection for live traffic and ISS 
 
 ## Troubleshooting
 
+- **Sky view rotates or flickers while Settings is stable:** Under **System**,
+  enable **Projector compatibility mode** and use **Back to sky**. This asks
+  WebView to render the canvas in software and caps rendering at 20 FPS.
+  Some older WebViews can ignore the software hint. Enable **Overlays →
+  On-screen HUD (display)** to see the saved `rot` angle while reproducing it.
+
 - **No aircraft:** Verify coordinates, widen the radius near known traffic, and
   check the status line in Settings. Traffic may not be available indoors or
   outdoors in all regions because the feed depends on receiver coverage. Sky

@@ -1,6 +1,12 @@
 # Android changelog
 
-## Unreleased: initial standalone port
+## Unreleased: projector compatibility
+
+- Reset the canvas transform at the start of each frame and disable Pi keyboard
+  calibration shortcuts on Android.
+- Add optional software canvas rendering for projector WebViews with visual glitches.
+
+## Initial standalone port
 
 - Bundle the original sky renderer and settings with a native Android TV / phone shell.
 - Store settings on the device and support manual coordinates and airport codes.

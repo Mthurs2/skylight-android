@@ -75,7 +75,9 @@ export function Display() {
   // else about drag state lives in dragRef to avoid extra re-renders.
   const [cardDragging, setCardDragging] = useState(false);
 
-  // Create renderer once.
+  // The first stored Android config arrives after mount; recreate the canvas
+  // context only when its rasterization mode changes.
+  const useSoftwareCanvas = isAndroid && state.config?.androidSoftwareCanvas === true;
   useEffect(() => {
     if (!canvasRef.current) return;
     const r = new Renderer(canvasRef.current, () => configRef.current);
@@ -88,7 +90,7 @@ export function Display() {
       r.stop();
       rendererRef.current = null;
     };
-  }, []);
+  }, [useSoftwareCanvas]);
 
   // A change of observer invalidates projected coordinates in the old tracks.
   useEffect(() => {
@@ -98,7 +100,7 @@ export function Display() {
   // Feed snapshots.
   useEffect(() => {
     rendererRef.current?.update(state.aircraft);
-  }, [state.now, state.aircraft]);
+  }, [state.now, state.aircraft, useSoftwareCanvas]);
 
   // Source health: during an outage the renderer holds planes instead of
   // staling them out. A dropped WebSocket counts as an outage too.
@@ -304,8 +306,9 @@ export function Display() {
     window.addEventListener("mouseup", onUp);
   };
 
-  // Keyboard calibration (handy when a keyboard is plugged into the Pi).
+  // Pi keyboard shortcuts should not change calibration on projector remotes.
   useEffect(() => {
+    if (isAndroid) return;
     const onKey = (e: KeyboardEvent) => {
       const c = configRef.current;
       switch (e.key) {
@@ -359,7 +362,7 @@ export function Display() {
       onMouseMove={onMouseMove}
       onClick={onClick}
     >
-      <canvas ref={canvasRef} className="display-canvas" />
+      <canvas key={useSoftwareCanvas ? "software" : "default"} ref={canvasRef} className="display-canvas" />
 
       {selected && (
         <svg

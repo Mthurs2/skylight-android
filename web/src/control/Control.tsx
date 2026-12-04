@@ -688,6 +688,10 @@ export function Control() {
         </Section>
 
         <Section title="System">
+          {isAndroid && <Row label="Projector compatibility mode"
+            hint="Try if the sky view spins, flickers, or jumps. Reopen the sky to apply; software rendering is capped at 20 fps.">
+            <Toggle value={cfg.androidSoftwareCanvas === true} onChange={(v) => set({ androidSoftwareCanvas: v })} />
+          </Row>}
           {!isAndroid && <Row label="Anonymous usage ping" hint="once a day: a random id, version, radio or internet feed, Pi model. Never your location">
             <Toggle value={cfg.telemetry} onChange={(v) => set({ telemetry: v })} />
           </Row>}

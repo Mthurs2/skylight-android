@@ -382,6 +382,8 @@ export interface Config {
   apiUrl: string;
   /** Online polling interval for the standalone APK only. */
   androidPollSeconds?: number;
+  /** Prefer CPU-backed canvas on projectors with display glitches. */
+  androidSoftwareCanvas?: boolean;
 
   // --- usage ping (anonymous, opt-out) ---
   /** Once a day, tell skylightceiling.com this install is alive: a random id,

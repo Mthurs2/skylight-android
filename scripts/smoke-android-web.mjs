@@ -44,6 +44,13 @@ try {
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      if (type === "2d" && options?.willReadFrequently === true) window.skylightTestSoftwareCanvas = true;
+      return original.call(this, type, options);
+    };
+  });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${origin}/assets/index.html`);
@@ -69,8 +76,12 @@ try {
   failNext = true;
   await page.getByText(/Feed unavailable; retrying/).waitFor({ timeout: 12_000 });
   await page.locator(".stat").filter({ hasText: /^api · 1 overhead$/ }).waitFor({ timeout: 15_000 });
+  const compatibility = page.locator(".row").filter({ hasText: "Projector compatibility mode" }).getByRole("switch");
+  await compatibility.click();
+  assert.equal(await compatibility.getAttribute("aria-checked"), "true");
   await page.getByRole("link", { name: "Back to sky" }).click();
   await page.locator("canvas").waitFor();
+  await page.waitForFunction(() => window.skylightTestSoftwareCanvas === true);
   assert.ok(aircraftRequests >= 3);
   assert.deepEqual(errors, []);
   console.log("Packaged web smoke passed: display/settings, D-pad focus, local airports, config persistence, feed and recovery.");
