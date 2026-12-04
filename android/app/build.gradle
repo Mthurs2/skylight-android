@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+def skylightWebDir = providers.gradleProperty('skylightWebDir')
+        .map { rootProject.file(it) }
+        .orElse(rootProject.file('../web/dist-android'))
+def verifyWebAssets = tasks.register('verifyWebAssets') {
+    doLast {
+        def dir = skylightWebDir.get()
+        if (!new File(dir, 'index.html').isFile() || !new File(dir, 'control.html').isFile()) {
+            throw new GradleException("Missing Skylight web assets at ${dir}. Run the Android web build first.")
+        }
+    }
+}
+
+android {
+    namespace 'com.mthurs.skylight'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'com.mthurs.skylight'
+        minSdk 29
+        targetSdk 35
+        manifestPlaceholders = [skylightAppName: '@string/app_name']
+        versionCode Integer.parseInt(providers.gradleProperty('skylightVersionCode').getOrElse('1'))
+        versionName providers.gradleProperty('skylightVersionName').getOrElse('0.1.0-alpha.1')
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            manifestPlaceholders = [skylightAppName: 'Skylight (debug)']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main.assets.srcDir skylightWebDir
+}
+
+tasks.named('preBuild').configure { dependsOn verifyWebAssets }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    testImplementation 'junit:junit:4.13.2'
+}
