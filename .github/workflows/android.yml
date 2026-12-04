@@ -36,7 +36,9 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
       - name: Install immutable Node dependencies
         run: pnpm install --frozen-lockfile
       - name: Run web and shared tests
@@ -104,7 +106,9 @@ jobs:
           name: unsigned-release-candidate
           path: candidate
       - name: Install Android signing tools
-        run: sdkmanager "build-tools;35.0.0"
+        uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: "build-tools;35.0.0"
       - name: Align, sign, and verify release APK
         env:
           RELEASE_TAG: ${{ github.ref_name }}
