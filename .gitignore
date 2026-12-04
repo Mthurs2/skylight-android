@@ -35,3 +35,11 @@ stream/.env*
 # pass-archive ingest key (passes/.ingest-key) — never commit
 .ingest-key
 __pycache__/
+
+# Android build outputs and local signing configuration
+dist-android/
+.gradle/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore

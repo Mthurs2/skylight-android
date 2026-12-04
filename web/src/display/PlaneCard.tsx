@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/local-api.js";
 import type { Aircraft, Config } from "@shared/index.js";
 import { routePlausible, greatCircleMiles, EMERGENCY_SQUAWKS } from "@shared/index.js";
 import { useEffect, useState } from "react";
@@ -8,7 +9,7 @@ async function cityFor(code?: string | null): Promise<string | null> {
   if (!code) return null;
   if (cityCache.has(code)) return cityCache.get(code)!;
   try {
-    const res = await fetch(`/api/city?code=${encodeURIComponent(code)}`);
+    const res = await appFetch(`/api/city?code=${encodeURIComponent(code)}`);
     const data = await res.json();
     const city = data.city ?? code;
     cityCache.set(code, city);
@@ -24,7 +25,7 @@ async function airlineFor(callsign?: string | null): Promise<string | null> {
   if (!callsign) return null;
   if (airlineCache.has(callsign)) return airlineCache.get(callsign)!;
   try {
-    const res = await fetch(`/api/airline?callsign=${encodeURIComponent(callsign)}`);
+    const res = await appFetch(`/api/airline?callsign=${encodeURIComponent(callsign)}`);
     const data = await res.json();
     airlineCache.set(callsign, data.name ?? null);
     return data.name ?? null;

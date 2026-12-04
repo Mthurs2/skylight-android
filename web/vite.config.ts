@@ -6,7 +6,9 @@ const SHARED = resolve(__dirname, "../shared/src");
 const SERVER = process.env.SERVER_URL ?? "http://localhost:3000";
 const TRACKER = process.env.TRACKER_URL ?? "http://localhost:3001";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === "android" ? "./" : "/",
+  publicDir: mode === "android" ? "public" : false,
   plugins: [react()],
   resolve: {
     alias: { "@shared": SHARED },
@@ -25,16 +27,19 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "dist",
+    outDir: mode === "android" ? "dist-android" : "dist",
+    target: mode === "android" ? "chrome80" : undefined,
     emptyOutDir: true,
     rollupOptions: {
       input: {
         index: resolve(__dirname, "index.html"),
         control: resolve(__dirname, "control.html"),
+        ...(mode === "android" ? {} : {
         tracker: resolve(__dirname, "tracker.html"),
         tv: resolve(__dirname, "tv.html"),
         stream: resolve(__dirname, "stream.html"),
+        }),
       },
     },
   },
-});
+}));

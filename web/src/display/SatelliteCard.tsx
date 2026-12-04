@@ -1,3 +1,4 @@
+import { appFetch } from "../lib/local-api.js";
 import { useEffect, useState } from "react";
 import type { SkyBody } from "./celestial.js";
 
@@ -11,7 +12,7 @@ interface SatCatEntry {
 let satCatPromise: Promise<Map<string, SatCatEntry>> | null = null;
 function getSatCat(): Promise<Map<string, SatCatEntry>> {
   if (!satCatPromise) {
-    satCatPromise = fetch("/api/satcat")
+    satCatPromise = appFetch("/api/satcat")
       .then((r) => (r.ok ? r.json() : []))
       .then((entries: SatCatEntry[]) => new Map(entries.map((e) => [e.noradId, e])))
       .catch(() => new Map<string, SatCatEntry>());

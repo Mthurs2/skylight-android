@@ -1,5 +1,7 @@
 <h1 align="center">Skylight</h1>
 
+> Android projector fork: see the [standalone APK guide](README.android.md).
+
 <p align="center">
   <em>Project the aircraft passing overhead onto your ceiling, in real time - an X-ray through the roof.</em>
 </p>

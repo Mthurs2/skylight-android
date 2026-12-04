@@ -10,6 +10,9 @@ import type {
   SourceStatus,
 } from "@shared/index.js";
 
+import { isAndroid } from "./platform.js";
+import { AndroidConnection } from "./android-connection.js";
+
 export interface StreamState {
   connected: boolean;
   config: Config | null;
@@ -23,6 +26,7 @@ export interface StreamState {
 type Listener = (state: StreamState) => void;
 
 export class Connection {
+  private android = isAndroid ? new AndroidConnection((p) => this.update(p)) : null;
   private ws: WebSocket | null = null;
   private listeners = new Set<Listener>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -41,7 +45,8 @@ export class Connection {
 
   connect(): void {
     this.closed = false;
-    this.open();
+    if (this.android) this.android.start();
+    else this.open();
   }
 
   private url(): string {
@@ -100,6 +105,7 @@ export class Connection {
   }
 
   send(msg: ClientMessage): void {
+    if (this.android) { this.android.handle(msg); return; }
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
     }
@@ -125,6 +131,7 @@ export class Connection {
 
   close(): void {
     this.closed = true;
+    this.android?.stop();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.ws?.close();
   }

@@ -380,6 +380,8 @@ export interface Config {
    *  airplanes.live went feeder-only mid-flight and took the no-radio path
    *  down with it (#66). */
   apiUrl: string;
+  /** Online polling interval for the standalone APK only. */
+  androidPollSeconds?: number;
 
   // --- usage ping (anonymous, opt-out) ---
   /** Once a day, tell skylightceiling.com this install is alive: a random id,

@@ -413,3 +413,16 @@ main {
   font-weight: 500;
   cursor: pointer;
 }
+
+.android-settings :is(a, button, input, select, [tabindex]):focus-visible {
+  outline: 3px solid #acd6ff;
+  outline-offset: 3px;
+}
+.android-settings .android-back {
+  display: inline-block;
+  margin: 12px 0;
+  padding: 10px 14px;
+  color: #e8ecff;
+}
+.android-settings p { color: #b7c3d9; }
+.android-settings p a { color: #acd6ff; }

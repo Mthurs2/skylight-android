@@ -1,3 +1,5 @@
+import { isAndroid } from "../lib/platform.js";
+import { appFetch } from "../lib/local-api.js";
 // Canvas renderer — the art piece.
 //
 // Motion model: every fix is stamped with its local arrival time and pushed to a
@@ -327,7 +329,7 @@ export class Renderer {
 
   private async fetchTles(): Promise<void> {
     try {
-      const res = await fetch("/api/tle");
+      const res = await appFetch("/api/tle");
       if (res.ok) this.tles = (await res.json()) as Tle[];
     } catch {
       /* keep whatever we had */
@@ -338,7 +340,7 @@ export class Renderer {
   }
 
   resize(): void {
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = Math.min(window.devicePixelRatio || 1, isAndroid ? 1 : 2);
     this.w = this.canvas.clientWidth;
     this.h = this.canvas.clientHeight;
     this.canvas.width = Math.round(this.w * this.dpr);
@@ -350,6 +352,10 @@ export class Renderer {
   setSourceOk(ok: boolean): void {
     if (ok) this.sourceDownAt = null;
     else this.sourceDownAt ??= performance.now();
+  }
+
+  resetTracks(): void {
+    this.tracks.clear();
   }
 
   /** Feed a fresh snapshot. Stamps each fix with local arrival time. */

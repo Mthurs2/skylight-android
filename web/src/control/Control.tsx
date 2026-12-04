@@ -1,3 +1,7 @@
+import { enableAndroidSettingsRemote } from "../lib/android-remote.js";
+import { isAndroid } from "../lib/platform.js";
+import { pollSeconds } from "../lib/android-connection.js";
+import { appFetch } from "../lib/local-api.js";
 import { useEffect, useMemo, useState } from "react";
 import type { Airport, Config, ShowFields, LocationProfile } from "@shared/index.js";
 import { convertAltitude, convertAltitudeToFt, convertDistance, convertDistanceToMi, round } from "@shared/index.js";
@@ -45,6 +49,7 @@ const FIELD_LABELS: Record<keyof ShowFields, string> = {
 };
 
 export function Control() {
+  useEffect(() => isAndroid ? enableAndroidSettingsRemote() : undefined, []);
   const { state, conn } = useStream("control");
   const cfg = state.config;
 
@@ -60,7 +65,7 @@ export function Control() {
   const [tles, setTles] = useState<Tle[]>([]);
   useEffect(() => {
     let on = true;
-    fetch("/api/tle")
+    appFetch("/api/tle")
       .then((r) => (r.ok ? r.json() : []))
       .then((t) => on && setTles(t as Tle[]))
       .catch(() => {});
@@ -98,7 +103,7 @@ export function Control() {
     setGeoBusy(true);
     setGeoErr(null);
     try {
-      const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const r = await appFetch(`/api/geocode?q=${encodeURIComponent(q)}`);
       if (!r.ok) {
         setGeoErr(r.status === 404 ? `No match for “${q}”` : "Lookup failed");
         return;
@@ -157,7 +162,7 @@ export function Control() {
     setApBusy(true);
     setApErr(null);
     try {
-      const r = await fetch(`/api/airport?code=${encodeURIComponent(code.trim())}`);
+      const r = await appFetch(`/api/airport?code=${encodeURIComponent(code.trim())}`);
       const body = (await r.json()) as Airport & { error?: string };
       if (!r.ok) {
         setApErr(body.error ?? "Lookup failed");
@@ -241,11 +246,11 @@ export function Control() {
   );
 
   return (
-    <div className="control">
+    <div className={`control${isAndroid ? " android-settings" : ""}`}>
       <header className="topbar">
         <div className="brand">
           <span className={`dot ${state.connected ? "ok" : "bad"}`} />
-          Ceiling Tracker
+          {isAndroid ? "Skylight Android" : "Ceiling Tracker"}
         </div>
         <div className="stat">
           {state.status?.source ?? "—"} · {state.aircraft.length} overhead{statusMessage}
@@ -253,17 +258,18 @@ export function Control() {
       </header>
 
       <main>
+        {isAndroid && <a className="loc-btn android-back" href="./index.html">Back to sky</a>}
         <Section title="Location">
           <Row label={cfg.locationName || "Location"} hint={formatLatLon(cfg.centerLat, cfg.centerLon)}>
             <div className="loc-bar">
               <TextInput
                 key={cfg.locationName}
                 value=""
-                placeholder="city, airport, or lat,lon"
+                placeholder={isAndroid ? "Airport code or latitude, longitude" : "city, airport, or lat,lon"}
                 ariaLabel="Change location"
                 onCommit={changeLocation}
               />
-              <button
+              {!isAndroid && <button
                 type="button"
                 className="loc-btn"
                 aria-label="Use current location"
@@ -271,7 +277,7 @@ export function Control() {
                 onClick={useCurrentLocation}
               >
                 Current
-              </button>
+              </button>}
             </div>
           </Row>
           {geoBusy && <Row label="" hint="resolving…"><span /></Row>}
@@ -327,7 +333,14 @@ export function Control() {
           {apErr && <Row label="" hint={apErr}><span /></Row>}
         </Section>
 
-        <Section title="Source">
+        {isAndroid ? <Section title="Source">
+          <Row label="Refresh interval" hint="ADS-B polling, seconds">
+            <Slider id="androidPollSeconds" value={pollSeconds(cfg.androidPollSeconds)} min={2} max={120} step={1} unit="s"
+              onChange={(v) => set({ androidPollSeconds: v })} />
+          </Row>
+          <p>Aircraft data: <a href="https://adsb.fi/">adsb.fi</a> · personal, non-commercial use. The provider receives your configured area.</p>
+          <p>Runways: OurAirports · ISS elements: CelesTrak.</p>
+        </Section> : <Section title="Source">
           <Row label="Radio URL" hint="dump1090 aircraft.json">
             <TextInput
               value={cfg.radioUrl}
@@ -346,7 +359,7 @@ export function Control() {
               }}
             />
           </Row>
-        </Section>
+        </Section>}
 
         <Section title="Units">
           <Row label="Speed">
@@ -675,9 +688,9 @@ export function Control() {
         </Section>
 
         <Section title="System">
-          <Row label="Anonymous usage ping" hint="once a day: a random id, version, radio or internet feed, Pi model. Never your location">
+          {!isAndroid && <Row label="Anonymous usage ping" hint="once a day: a random id, version, radio or internet feed, Pi model. Never your location">
             <Toggle value={cfg.telemetry} onChange={(v) => set({ telemetry: v })} />
-          </Row>
+          </Row>}
           <button className="reset" onClick={() => conn.resetConfig()}>
             Reset all to defaults
           </button>

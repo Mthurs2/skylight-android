@@ -1,0 +1,12 @@
+# Android changelog
+
+## Unreleased: initial standalone port
+
+- Bundle the original sky renderer and settings with a native Android TV / phone shell.
+- Store settings on the device and support manual coordinates and airport codes.
+- Poll adsb.fi directly, recover with backoff, and enrich routes when available.
+- Package airport/runway data and calculate the solar system and stars locally;
+  fetch and cache ISS orbital elements independently.
+- Add immersive display/screen-on and remote settings navigation.
+- Add reproducible APK build, artifact validation, and release signing workflow.
+- Keep boot-to-app device-specific; installation and projector performance require testing.

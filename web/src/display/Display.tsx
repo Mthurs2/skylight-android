@@ -1,3 +1,4 @@
+import { isAndroid } from "../lib/platform.js";
 import { useEffect, useRef, useState } from "react";
 import type { Config, Theme } from "@shared/index.js";
 import type { SkyBody } from "./celestial.js";
@@ -88,6 +89,11 @@ export function Display() {
       rendererRef.current = null;
     };
   }, []);
+
+  // A change of observer invalidates projected coordinates in the old tracks.
+  useEffect(() => {
+    if (isAndroid) rendererRef.current?.resetTracks();
+  }, [state.config?.centerLat, state.config?.centerLon, state.config?.radiusMiles]);
 
   // Feed snapshots.
   useEffect(() => {
@@ -429,7 +435,14 @@ export function Display() {
         </div>
       )}
       {!state.connected && <div className="reconnect">connecting…</div>}
-      {!isKiosk && (
+      {isAndroid && <a
+        className="ambient-toggle android-settings-link"
+        href="./control.html"
+        onClick={(event) => event.stopPropagation()}
+        aria-label="Open projector settings"
+      >Settings</a>}
+      {isAndroid && state.status && !state.status.ok && <div className="reconnect" role="status">{state.status.message}</div>}
+      {!isAndroid && !isKiosk && (
         <button
           type="button"
           className={`ambient-toggle ${ambient.active ? "on" : ""}`}
