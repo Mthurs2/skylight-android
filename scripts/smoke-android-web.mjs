@@ -22,6 +22,14 @@ const server = createServer(async (req, res) => {
         failNext = false;
         res.writeHead(503); res.end(); return;
       }
+      if (upstream.pathname === "/api/v2/callsign/UPS5195") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ac: [{
+          hex: "a02001", r: "N123CD", flight: "UPS5195 ", lat: 41.12, lon: -73.52,
+          alt_baro: 12500, gs: 320, track: 90, seen_pos: 0.3,
+        }] }));
+        return;
+      }
       if (upstream.pathname === "/api/v2/registration/N123AB") {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ac: targetVisible ? [{
@@ -107,8 +115,17 @@ try {
   const home = await page.evaluate(() => localStorage.getItem("skylight.android.config.v1"));
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("ArrowDown");
-  const tail = page.getByRole("textbox", { name: "Aircraft tail number" });
+  const tail = page.getByRole("textbox", { name: "Aircraft tail number or callsign" });
   assert.equal(await tail.evaluate((input) => input === document.activeElement), true);
+  const controls = page.locator(".aircraft-follow");
+  async function checkCorner(width, height) {
+    await page.setViewportSize({ width, height });
+    const r = await controls.boundingBox();
+    assert.ok(r && Math.abs(r.x + r.width - (width - 12)) < 2 &&
+      Math.abs(r.y + r.height - (height - 12)) < 2, "follow controls are in the bottom right");
+  }
+  await checkCorner(360, 780);
+  await checkCorner(1280, 720);
   await tail.fill("n123ab");
   await tail.press("Enter");
   await page.getByText("Following N123AB", { exact: true }).waitFor();
@@ -130,6 +147,12 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("skylight.android.config.v1")), home);
   // The on-screen button also cancels a search before the tail has a fix.
   await tail.press("Enter");
+  await page.getByRole("button", { name: "Return to airport" }).click();
+  await tail.waitFor();
+  await tail.fill("ups5195");
+  await tail.press("Enter");
+  await page.getByText("Following UPS5195", { exact: true }).waitFor();
+  assert.deepEqual(pointCenters.at(-1), [41.12, -73.52], "callsign centers on the live aircraft");
   await page.getByRole("button", { name: "Return to airport" }).click();
   await tail.waitFor();
   assert.ok(aircraftRequests >= 3);

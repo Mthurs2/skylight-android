@@ -27,8 +27,10 @@ at runtime. The projector needs an internet connection for live traffic and ISS 
 
 ## Follow an aircraft
 
-On the sky display, enter a registration (for example, `N123AB`) in **Tail number**
-and choose **Follow**. Skylight switches temporarily to Map view and updates the
+On the sky display, enter an aircraft registration (for example, `N123AB`) or a
+flight callsign (for example, `UPS5195`) in **Tail # or callsign** at the bottom right
+and choose **Follow**. A callsign and tail number are different identifiers; enter
+the callsign broadcast by the aircraft, which may differ from the airline's booking number. Skylight switches temporarily to Map view and updates the
 center to the aircraft's live position, showing other traffic within the selected
 radius around it. If the feed loses the aircraft, the last known area stays on screen
 and the search retries. No fix is guaranteed for a parked, blocked or out-of-coverage
@@ -39,7 +41,7 @@ to the exact saved center and projection, even if the center was entered as coor
 
 - [adsb.fi](https://adsb.fi/) supplies live aircraft for **personal, non-commercial**
   use. The app sends the configured search area (coordinates rounded in the request)
-  and, while following, the entered registration. It backs off automatically when a provider denies or limits requests.
+  and, while following, the entered registration or callsign. It backs off automatically when a provider denies or limits requests.
   Coverage, timeliness and destination availability vary. The app is not an air
   traffic navigation tool.
 - Optional route enrichment uses [adsbdb](https://www.adsbdb.com/) with bounded

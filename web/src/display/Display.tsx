@@ -411,7 +411,7 @@ export function Display() {
           if (following) return;
           const tail = normalizeRegistration(tailInput);
           if (!tail) {
-            setTailError("Enter a tail number such as N123AB.");
+            setTailError("Enter a tail number or callsign, e.g. N123AB or UPS5195.");
             return;
           }
           setTailInput(tail);
@@ -431,7 +431,7 @@ export function Display() {
             Return to airport
           </button>
         </> : <>
-          <input aria-label="Aircraft tail number" placeholder="Tail number" value={tailInput} maxLength={16}
+          <input aria-label="Aircraft tail number or callsign" placeholder="Tail # or callsign" value={tailInput} maxLength={16}
             autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => {
               setTailInput(event.target.value.toUpperCase());
               setTailError("");

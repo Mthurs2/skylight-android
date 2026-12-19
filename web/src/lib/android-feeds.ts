@@ -118,31 +118,43 @@ export function decodeAndroidAircraft(payload: unknown, config: Config, now = Da
   return [...tracks.values()];
 }
 
-// Registration is an exact match, not a callsign or a free-form URL.
+// Follow identifiers are exact matches, never free-form URLs.
 export function normalizeRegistration(value: string): string | null {
   const tail = value.trim().toUpperCase();
   return /^[A-Z0-9][A-Z0-9-]{0,14}[A-Z0-9]$/.test(tail) ? tail : null;
 }
 
-export function decodeAndroidFollow(payload: unknown, tail: string, now = Date.now()): Aircraft | null {
+export type FollowLookup = "registration" | "callsign";
+
+export function androidFollowLookups(id: string): FollowLookup[] {
+  if (!/^[A-Z0-9]{3,8}$/.test(id)) return ["registration"];
+  return /^[A-Z]{3}[0-9][A-Z0-9]*$/.test(id) ? ["callsign", "registration"] : ["registration", "callsign"];
+}
+
+export function decodeAndroidFollow(payload: unknown, id: string, now = Date.now(),
+  lookup: FollowLookup = "registration"): Aircraft | null {
   const data = dict(payload);
   const records = data?.ac ?? data?.aircraft;
-  if (!Array.isArray(records)) throw new Error("adsb.fi returned an unrecognized registration response.");
+  if (!Array.isArray(records)) throw new Error("adsb.fi returned an unrecognized aircraft lookup response.");
   let latest: Aircraft | null = null;
   for (const raw of records.slice(0, MAX_AIRCRAFT)) {
     const ac = normalizeTrack(raw, now, 0);
-    if (!ac || ac.registration?.toUpperCase() !== tail || ac.lat == null || ac.lon == null ||
+    const value = lookup === "callsign" ? ac?.flight : ac?.registration;
+    if (!ac || value?.toUpperCase() !== id || ac.lat == null || ac.lon == null ||
         (ac.seenPos ?? ac.seen ?? Infinity) > 30) continue;
     if (!latest || (ac.seenPos ?? ac.seen ?? Infinity) < (latest.seenPos ?? latest.seen ?? Infinity)) latest = ac;
   }
   return latest;
 }
 
-export async function fetchAndroidFollow(tail: string, signal: AbortSignal): Promise<Aircraft | null> {
-  if (normalizeRegistration(tail) !== tail) throw new Error("Enter a valid tail number.");
+export async function fetchAndroidFollow(id: string, signal: AbortSignal,
+  lookup: FollowLookup = "registration"): Promise<Aircraft | null> {
+  if (normalizeRegistration(id) !== id || !androidFollowLookups(id).includes(lookup)) {
+    throw new Error("Enter a valid tail number or callsign.");
+  }
   try {
-    const response = await providerGet(`https://opendata.adsb.fi/api/v2/registration/${tail}`, "adsb.fi", signal);
-    return decodeAndroidFollow(await response.json(), tail);
+    const response = await providerGet(`https://opendata.adsb.fi/api/v2/${lookup}/${id}`, "adsb.fi", signal);
+    return decodeAndroidFollow(await response.json(), id, Date.now(), lookup);
   } catch (error) {
     if (error instanceof AndroidFeedHttpError && error.status === 404) return null;
     throw error;

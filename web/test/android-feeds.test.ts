@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "@shared/index.js";
 import {
-  AndroidFeedHttpError, androidAircraftUrl, decodeAndroidFollow, normalizeRegistration,
+  AndroidFeedHttpError, androidAircraftUrl, decodeAndroidFollow, normalizeRegistration, androidFollowLookups, fetchAndroidFollow,
   decodeAndroidAircraft, decodeAndroidIss, decodeAndroidRoute, fetchAndroidAircraft,
   enrichAndroidRoutes, fetchAndroidTle,
 } from "../src/lib/android-feeds.js";
@@ -64,6 +64,23 @@ describe("adsb.fi Android aircraft adapter", () => {
       { ...track, lat: 42.12, seen_pos: 0.4 },
     ] }, "C-FABC", now)).toMatchObject({ lat: 42.12, registration: "C-FABC" });
     expect(decodeAndroidFollow({ ac: [{ ...track, seen_pos: 31 }] }, "C-FABC", now)).toBeNull();
+  });
+
+  it("checks a flight callsign first and accepts only the exact ADS-B flight identifier", async () => {
+    expect(androidFollowLookups("UPS5195")).toEqual(["callsign", "registration"]);
+    expect(androidFollowLookups("N123AB")[0]).toBe("registration");
+    expect(androidFollowLookups("C-FABC")).toEqual(["registration"]);
+    const signal = new AbortController().signal;
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ac: [
+      { hex: "a10001", r: "UPS5195", flight: "UPS5196", lat: 40.2, lon: -76.9, seen_pos: 1 },
+      { hex: "a10002", r: "N123CD", flight: "UPS5195 ", lat: 40.4, lon: -76.5, seen_pos: 2 },
+    ] })));
+    vi.stubGlobal("fetch", fetch);
+    await expect(fetchAndroidFollow("UPS5195", signal, "callsign")).resolves.toMatchObject({
+      flight: "UPS5195", registration: "N123CD", lat: 40.4,
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      `/skylight-network?url=${encodeURIComponent("https://opendata.adsb.fi/api/v2/callsign/UPS5195")}`, { signal });
   });
 
   it("uses only the local proxy and propagates retry-after and cancellation", async () => {

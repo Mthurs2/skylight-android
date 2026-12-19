@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG, mergeConfig, type ClientMessage, type Config } from "@shared/index.js";
 import type { AircraftFollow, StreamState } from "./connection.js";
-import { fetchAndroidAircraft, fetchAndroidFollow, normalizeRegistration, enrichAndroidRoutes } from "./android-feeds.js";
+import { fetchAndroidAircraft, fetchAndroidFollow, androidFollowLookups, normalizeRegistration, enrichAndroidRoutes } from "./android-feeds.js";
 
 const key = "skylight.android.config.v1";
 const defaults: Config = { ...DEFAULT_CONFIG, maxFps: 30, telemetry: false, androidPollSeconds: 5 };
@@ -25,6 +25,7 @@ export class AndroidConnection {
   private lastOk: number | null = null;
   private count = 0;
   private follow: AircraftFollow | null = null;
+  private followLookupIndex = 0;
   private nextAdsbAt = 0;
   private lastAttempt = -Infinity;
   private nextAllowed = 0;
@@ -66,6 +67,7 @@ export class AndroidConnection {
     if ((tail !== null && !registration) || registration === (this.follow?.tail ?? null)) return;
     this.pause();
     const clearTraffic = this.follow?.fix != null;
+    this.followLookupIndex = 0;
     this.follow = registration ? { tail: registration, fix: null, live: false } : null;
     if (clearTraffic) {
       this.count = 0;
@@ -119,8 +121,12 @@ export class AndroidConnection {
       let nextFollow = following;
       if (following) {
         await this.paceAdsb(request.signal);
-        const fix = await fetchAndroidFollow(following.tail, request.signal);
+        const lookups = androidFollowLookups(following.tail);
+        const fix = await fetchAndroidFollow(following.tail, request.signal, lookups[this.followLookupIndex]);
         if (this.request !== request) return;
+        // If the first interpretation has no live position, try the other on
+        // the next scheduled cycle. Once found, stick with that lookup kind.
+        if (!fix && !following.fix) this.followLookupIndex = (this.followLookupIndex + 1) % lookups.length;
         nextFollow = { tail: following.tail, fix: fix ?? following.fix, live: fix !== null };
       }
       const center = nextFollow?.fix;

@@ -3,10 +3,10 @@ import { AndroidConnection, pollSeconds } from "../src/lib/android-connection.js
 import type { StreamState } from "../src/lib/connection.js";
 import { fetchAndroidAircraft, fetchAndroidFollow } from "../src/lib/android-feeds.js";
 
-vi.mock("../src/lib/android-feeds.js", () => ({
+vi.mock("../src/lib/android-feeds.js", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../src/lib/android-feeds.js")>(),
   fetchAndroidAircraft: vi.fn(),
   fetchAndroidFollow: vi.fn(),
-  normalizeRegistration: (value: string) => value === "N123AB" ? value : null,
   enrichAndroidRoutes: (aircraft: unknown) => aircraft,
 }));
 
