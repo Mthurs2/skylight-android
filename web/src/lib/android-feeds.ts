@@ -118,6 +118,37 @@ export function decodeAndroidAircraft(payload: unknown, config: Config, now = Da
   return [...tracks.values()];
 }
 
+// Registration is an exact match, not a callsign or a free-form URL.
+export function normalizeRegistration(value: string): string | null {
+  const tail = value.trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{0,14}[A-Z0-9]$/.test(tail) ? tail : null;
+}
+
+export function decodeAndroidFollow(payload: unknown, tail: string, now = Date.now()): Aircraft | null {
+  const data = dict(payload);
+  const records = data?.ac ?? data?.aircraft;
+  if (!Array.isArray(records)) throw new Error("adsb.fi returned an unrecognized registration response.");
+  let latest: Aircraft | null = null;
+  for (const raw of records.slice(0, MAX_AIRCRAFT)) {
+    const ac = normalizeTrack(raw, now, 0);
+    if (!ac || ac.registration?.toUpperCase() !== tail || ac.lat == null || ac.lon == null ||
+        (ac.seenPos ?? ac.seen ?? Infinity) > 30) continue;
+    if (!latest || (ac.seenPos ?? ac.seen ?? Infinity) < (latest.seenPos ?? latest.seen ?? Infinity)) latest = ac;
+  }
+  return latest;
+}
+
+export async function fetchAndroidFollow(tail: string, signal: AbortSignal): Promise<Aircraft | null> {
+  if (normalizeRegistration(tail) !== tail) throw new Error("Enter a valid tail number.");
+  try {
+    const response = await providerGet(`https://opendata.adsb.fi/api/v2/registration/${tail}`, "adsb.fi", signal);
+    return decodeAndroidFollow(await response.json(), tail);
+  } catch (error) {
+    if (error instanceof AndroidFeedHttpError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export async function fetchAndroidAircraft(config: Config, signal: AbortSignal): Promise<Aircraft[]> {
   const response = await providerGet(androidAircraftUrl(config), "adsb.fi", signal);
   return decodeAndroidAircraft(await response.json(), config);

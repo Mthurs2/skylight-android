@@ -1,6 +1,8 @@
 // D-pad focus movement for the bundled settings page. On a range control,
 // horizontal keys retain native control; up/down move to the adjacent field.
-export function enableAndroidSettingsRemote(): () => void {
+const settingsControls = ".android-settings a[href], .android-settings button:not(:disabled), .android-settings input:not(:disabled), .android-settings select:not(:disabled)";
+
+export function enableAndroidSettingsRemote(selector = settingsControls): () => void {
   const keys: Record<string, [number, number]> = {
     ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
   };
@@ -10,9 +12,7 @@ export function enableAndroidSettingsRemote(): () => void {
     const [x, y] = direction;
     const active = document.activeElement;
     if (x && active instanceof HTMLInputElement) return;
-    const nodes = Array.from(document.querySelectorAll<HTMLElement>(
-      ".android-settings a[href], .android-settings button:not(:disabled), .android-settings input:not(:disabled), .android-settings select:not(:disabled)",
-    )).filter((el) => el.getClientRects().length > 0 && el.tabIndex !== -1);
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter((el) => el.getClientRects().length > 0 && el.tabIndex !== -1);
     if (!nodes.length) return;
     const rect = active instanceof HTMLElement && nodes.includes(active) ? active.getBoundingClientRect() : null;
     if (!rect) { event.preventDefault(); nodes[0].focus(); return; }

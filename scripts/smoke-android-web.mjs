@@ -9,6 +9,9 @@ const dist = resolve("web/dist-android");
 const mime = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json" };
 let aircraftRequests = 0;
 let failNext = false;
+let targetLat = 42.25;
+let targetVisible = true;
+const pointCenters = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/skylight-network") {
@@ -19,7 +22,16 @@ const server = createServer(async (req, res) => {
         failNext = false;
         res.writeHead(503); res.end(); return;
       }
+      if (upstream.pathname === "/api/v2/registration/N123AB") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ac: targetVisible ? [{
+          hex: "a01001", r: "N123AB", lat: targetLat, lon: -74.75, alt_baro: 9000,
+          gs: 250, track: 90, seen_pos: 0.3,
+        }] : [] }));
+        return;
+      }
       const [, , , , lat, , lon] = upstream.pathname.split("/");
+      pointCenters.push([Number(lat), Number(lon)]);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ac: [{ hex: "a4ab12", lat: Number(lat) + 0.013, lon: Number(lon), alt_baro: 5000, gs: 220, track: 180, seen_pos: 0.6 }] }));
     } else {
@@ -83,6 +95,8 @@ try {
   failNext = true;
   await page.getByText(/Feed unavailable; retrying/).waitFor({ timeout: 12_000 });
   await page.locator(".stat").filter({ hasText: /^api · 1 overhead$/ }).waitFor({ timeout: 15_000 });
+  const hud = page.locator(".row").filter({ hasText: "On-screen HUD" }).getByRole("switch");
+  if (await hud.getAttribute("aria-checked") === "false") await hud.click();
   const compatibility = page.locator(".row").filter({ hasText: "Projector compatibility mode" }).getByRole("switch");
   await compatibility.click();
   assert.equal(await compatibility.getAttribute("aria-checked"), "true");
@@ -90,9 +104,37 @@ try {
   await page.locator("canvas").waitFor();
   await page.waitForFunction(() => window.skylightTestSoftwareCanvas === true);
   await page.waitForFunction(() => window.skylightTestLegacyAircraft === true);
+  const home = await page.evaluate(() => localStorage.getItem("skylight.android.config.v1"));
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("ArrowDown");
+  const tail = page.getByRole("textbox", { name: "Aircraft tail number" });
+  assert.equal(await tail.evaluate((input) => input === document.activeElement), true);
+  await tail.fill("n123ab");
+  await tail.press("Enter");
+  await page.getByText("Following N123AB", { exact: true }).waitFor();
+  assert.deepEqual(pointCenters.at(-1), [42.25, -74.75], "search for traffic around the plane instead of the airport");
+  targetLat = 42.33;
+  await page.getByText(/2 ac/).waitFor();
+  // Wait for a whole cycle and check the center follows a second position.
+  for (let i = 0; i < 50 && pointCenters.at(-1)[0] !== targetLat; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(pointCenters.at(-1), [42.33, -74.75]);
+  await page.mouse.click(640, 360);
+  await page.locator(".plane-card").getByText("N123AB", { exact: true }).first().waitFor();
+  targetVisible = false;
+  await page.getByText(/Signal lost for N123AB/).waitFor();
+  assert.deepEqual(pointCenters.at(-1), [42.33, -74.75], "no live fix should retain last known area");
+  assert.equal(await page.evaluate(() => window.dispatchEvent(new Event("skylight-back", { cancelable: true }))), false);
+  await tail.waitFor();
+  for (let i = 0; i < 50 && pointCenters.at(-1)[0] !== 40.225; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(pointCenters.at(-1), [40.225, -76.851]);
+  assert.equal(await page.evaluate(() => localStorage.getItem("skylight.android.config.v1")), home);
+  // The on-screen button also cancels a search before the tail has a fix.
+  await tail.press("Enter");
+  await page.getByRole("button", { name: "Return to airport" }).click();
+  await tail.waitFor();
   assert.ok(aircraftRequests >= 3);
   assert.deepEqual(errors, []);
-  console.log("Packaged web smoke passed: display/settings, D-pad focus, local airports, config persistence, feed and recovery.");
+  console.log("Packaged web smoke passed: display/settings, D-pad focus, local airports, config persistence, feed recovery, moving tail follow, and both return controls.");
 } finally {
   await browser?.close();
   await new Promise((ready) => server.close(ready));

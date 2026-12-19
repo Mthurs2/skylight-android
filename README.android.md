@@ -25,11 +25,21 @@ at runtime. The projector needs an internet connection for live traffic and ISS 
    at 30 FPS by default. For a slow projector, keep that cap or lower it, shorten trails
    and reduce the display radius.
 
+## Follow an aircraft
+
+On the sky display, enter a registration (for example, `N123AB`) in **Tail number**
+and choose **Follow**. Skylight switches temporarily to Map view and updates the
+center to the aircraft's live position, showing other traffic within the selected
+radius around it. If the feed loses the aircraft, the last known area stays on screen
+and the search retries. No fix is guaranteed for a parked, blocked or out-of-coverage
+aircraft. Choose **Return to airport** or press the remote's **Back** button to return
+to the exact saved center and projection, even if the center was entered as coordinates.
+
 ## Network use and limits
 
 - [adsb.fi](https://adsb.fi/) supplies live aircraft for **personal, non-commercial**
   use. The app sends the configured search area (coordinates rounded in the request)
-  and backs off automatically when a provider denies or limits requests.
+  and, while following, the entered registration. It backs off automatically when a provider denies or limits requests.
   Coverage, timeliness and destination availability vary. The app is not an air
   traffic navigation tool.
 - Optional route enrichment uses [adsbdb](https://www.adsbdb.com/) with bounded

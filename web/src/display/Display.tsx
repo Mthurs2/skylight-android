@@ -1,3 +1,5 @@
+import { enableAndroidSettingsRemote } from "../lib/android-remote.js";
+import { normalizeRegistration } from "../lib/android-feeds.js";
 import { isAndroid } from "../lib/platform.js";
 import { useEffect, useRef, useState } from "react";
 import type { Config, Theme } from "@shared/index.js";
@@ -31,9 +33,48 @@ export function Display() {
   const cardWrapperRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
 
+  const [tailInput, setTailInput] = useState("");
+  const [tailError, setTailError] = useState("");
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const following = state.follow !== null;
+  const previousFollow = useRef(false);
+  const fix = state.follow?.fix;
+  const savedConfig = state.config ?? DEFAULT_CONFIG;
+  const displayConfig: Config = fix?.lat != null && fix.lon != null
+    ? { ...savedConfig, centerLat: fix.lat, centerLon: fix.lon, projectionMode: "map" }
+    : savedConfig;
+
+  useEffect(() => {
+    if (!isAndroid) return;
+    return enableAndroidSettingsRemote(".aircraft-follow input, .aircraft-follow button, .android-settings-link");
+  }, []);
+  useEffect(() => {
+    if (!isAndroid || !following) return;
+    const handleBack = (event: Event) => {
+      event.preventDefault();
+      setSelected(null);
+      conn.followAircraft(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) handleBack(event);
+    };
+    window.addEventListener("skylight-back", handleBack);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("skylight-back", handleBack);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [conn, following]);
+  useEffect(() => {
+    if (following && !previousFollow.current) returnButton.current?.focus();
+    else if (!following && previousFollow.current) searchButton.current?.focus();
+    previousFollow.current = following;
+  }, [following]);
+
   // Keep the latest config in a ref so the RAF loop always reads fresh values.
   const configRef = useRef<Config>(state.config ?? DEFAULT_CONFIG);
-  configRef.current = state.config ?? DEFAULT_CONFIG;
+  configRef.current = displayConfig;
 
   // Latest ambient toggle in a ref so the keydown listener stays subscribed once.
   const ambientToggleRef = useRef(ambient.toggle);
@@ -95,12 +136,12 @@ export function Display() {
   // A change of observer invalidates projected coordinates in the old tracks.
   useEffect(() => {
     if (isAndroid) rendererRef.current?.resetTracks();
-  }, [state.config?.centerLat, state.config?.centerLon, state.config?.radiusMiles]);
+  }, [state.config?.centerLat, state.config?.centerLon, state.config?.radiusMiles, following]);
 
   // Feed snapshots.
   useEffect(() => {
-    rendererRef.current?.update(state.aircraft);
-  }, [state.now, state.aircraft, useSoftwareCanvas]);
+    rendererRef.current?.update(state.aircraft, fix?.hex);
+  }, [state.now, state.aircraft, useSoftwareCanvas, fix?.hex]);
 
   // Source health: during an outage the renderer holds planes instead of
   // staling them out. A dropped WebSocket counts as an outage too.
@@ -347,7 +388,7 @@ export function Display() {
     return () => window.removeEventListener("keydown", onKey);
   }, [conn]);
 
-  const cfg = state.config;
+  const cfg = state.config ? displayConfig : null;
   return (
     <div
       ref={rootRef}
@@ -363,6 +404,38 @@ export function Display() {
       onClick={onClick}
     >
       <canvas key={useSoftwareCanvas ? "software" : "default"} ref={canvasRef} className="display-canvas" />
+
+      {isAndroid && <form className="aircraft-follow" onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (following) return;
+          const tail = normalizeRegistration(tailInput);
+          if (!tail) {
+            setTailError("Enter a tail number such as N123AB.");
+            return;
+          }
+          setTailInput(tail);
+          setTailError("");
+          setSelected(null);
+          conn.followAircraft(tail);
+        }}>
+        {state.follow ? <>
+          <span role="status">{state.follow.live ? `Following ${state.follow.tail}` :
+            state.follow.fix ? `Signal lost for ${state.follow.tail} · last known area` :
+              `Waiting for ${state.follow.tail} · no live position yet`}</span>
+          <button ref={returnButton} type="button" onClick={() => { setSelected(null); conn.followAircraft(null); }}>
+            Return to airport
+          </button>
+        </> : <>
+          <input aria-label="Aircraft tail number" placeholder="Tail number" value={tailInput} maxLength={16}
+            autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => {
+              setTailInput(event.target.value.toUpperCase());
+              setTailError("");
+            }} />
+          <button ref={searchButton} type="submit">Follow</button>
+          {tailError && <span role="alert">{tailError}</span>}
+        </>}
+      </form>}
 
       {selected && (
         <svg

@@ -13,6 +13,12 @@ import type {
 import { isAndroid } from "./platform.js";
 import { AndroidConnection } from "./android-connection.js";
 
+export interface AircraftFollow {
+  tail: string;
+  fix: Aircraft | null;
+  live: boolean;
+}
+
 export interface StreamState {
   connected: boolean;
   config: Config | null;
@@ -20,6 +26,7 @@ export interface StreamState {
   aircraft: Aircraft[];
   status: SourceStatus | null;
   /** SFO surface traffic snapshot (TV / stream "who's next" panel). */
+  follow: AircraftFollow | null;
   sfoGround: { at: number; aircraft: GroundAircraft[] } | null;
 }
 
@@ -38,6 +45,7 @@ export class Connection {
     now: 0,
     aircraft: [],
     status: null,
+    follow: null,
     sfoGround: null,
   };
 
@@ -109,6 +117,10 @@ export class Connection {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(msg));
     }
+  }
+
+  followAircraft(tail: string | null): void {
+    this.android?.followAircraft(tail);
   }
 
   patchConfig(patch: Partial<Config>): void {

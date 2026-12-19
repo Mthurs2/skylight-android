@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG } from "@shared/index.js";
 import {
-  AndroidFeedHttpError, androidAircraftUrl,
+  AndroidFeedHttpError, androidAircraftUrl, decodeAndroidFollow, normalizeRegistration,
   decodeAndroidAircraft, decodeAndroidIss, decodeAndroidRoute, fetchAndroidAircraft,
   enrichAndroidRoutes, fetchAndroidTle,
 } from "../src/lib/android-feeds.js";
@@ -51,6 +51,19 @@ describe("adsb.fi Android aircraft adapter", () => {
     ]);
     expect(() => decodeAndroidAircraft({ message: "backend failure" }, config, now)).toThrow("unrecognized");
     expect(decodeAndroidAircraft({ ac: [] }, config, now)).toEqual([]);
+  });
+
+  it("follows only the exact registration with a fresh valid fix", () => {
+    expect(normalizeRegistration(" c-fabc ")).toBe("C-FABC");
+    expect(normalizeRegistration("N1/ALT")).toBeNull();
+    const track = { hex: "ABC123", lat: 42, lon: -74, r: "C-FABC" };
+    expect(decodeAndroidFollow({ ac: [
+      { ...track, r: "OTHER", seen_pos: 0 },
+      { ...track, seen_pos: 31 },
+      { ...track, seen_pos: 6 },
+      { ...track, lat: 42.12, seen_pos: 0.4 },
+    ] }, "C-FABC", now)).toMatchObject({ lat: 42.12, registration: "C-FABC" });
+    expect(decodeAndroidFollow({ ac: [{ ...track, seen_pos: 31 }] }, "C-FABC", now)).toBeNull();
   });
 
   it("uses only the local proxy and propagates retry-after and cancellation", async () => {

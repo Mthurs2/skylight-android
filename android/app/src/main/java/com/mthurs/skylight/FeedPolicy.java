@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 final class FeedPolicy {
     private static final Pattern ADSB = Pattern.compile(
             "/api/v3/lat/(-?\\d{1,3}(?:\\.\\d{1,8})?)/lon/(-?\\d{1,3}(?:\\.\\d{1,8})?)/dist/([1-9]\\d{0,2})");
+    private static final Pattern REGISTRATION = Pattern.compile("/api/v2/registration/[A-Z0-9][A-Z0-9-]{0,14}[A-Z0-9]");
     private static final Pattern CALLSIGN = Pattern.compile("/v0/callsign/[A-Z0-9]{3,8}");
 
     private FeedPolicy() {}
@@ -29,6 +30,7 @@ final class FeedPolicy {
         // Reject non-canonical authorities such as "hostname:" (empty explicit port).
         if (host == null || !host.equals(uri.getRawAuthority()) || path == null) return null;
         if ("opendata.adsb.fi".equals(host) && query == null) {
+            if (REGISTRATION.matcher(path).matches()) return uri;
             Matcher m = ADSB.matcher(path);
             if (m.matches() && Math.abs(Double.parseDouble(m.group(1))) <= 90
                     && Math.abs(Double.parseDouble(m.group(2))) <= 180

@@ -210,6 +210,8 @@ export interface Pickable {
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private tracks = new Map<string, Track>();
+  private followHex: string | undefined;
+  private observer: { lat: number; lon: number } | undefined;
   private raf = 0;
   private dpr = 1;
   private w = 0;
@@ -366,17 +368,36 @@ export class Renderer {
 
   resetTracks(): void {
     this.tracks.clear();
+    this.observer = undefined;
+    this.followHex = undefined;
   }
 
   /** Feed a fresh snapshot. Stamps each fix with local arrival time. */
-  update(aircraft: Aircraft[]): void {
+  update(aircraft: Aircraft[], followHex?: string): void {
     const cfg = this.getConfig();
+    this.followHex = followHex;
+    const prior = this.observer;
+    if (isAndroid && prior && (prior.lat !== cfg.centerLat || prior.lon !== cfg.centerLon)) {
+      if (Math.abs(prior.lat) > 89.9 || Math.abs(cfg.centerLat) > 89.9) this.tracks.clear();
+      else {
+        const dLon = ((cfg.centerLon - prior.lon + 540) % 360) - 180;
+        const shift = llToMeters(cfg.centerLat, prior.lon + dLon, prior.lat, prior.lon);
+        const eastScale = Math.cos(cfg.centerLat * DEG) / Math.cos(prior.lat * DEG);
+        for (const tr of this.tracks.values()) for (const sample of tr.history) {
+          sample.m = { east: (sample.m.east - shift.east) * eastScale, north: sample.m.north - shift.north };
+        }
+      }
+    }
+    this.observer = { lat: cfg.centerLat, lon: cfg.centerLon };
     const now = performance.now();
     for (const ac of aircraft) {
-      if (!this.passesFilter(ac, cfg)) continue;
+      if (ac.hex !== followHex && !this.passesFilter(ac, cfg)) continue;
       const hasPos = ac.lat != null && ac.lon != null;
+      const lon = isAndroid && ac.lon != null
+        ? cfg.centerLon + ((ac.lon - cfg.centerLon + 540) % 360) - 180
+        : ac.lon;
       const m = hasPos
-        ? llToMeters(ac.lat!, ac.lon!, cfg.centerLat, cfg.centerLon)
+        ? llToMeters(ac.lat!, lon!, cfg.centerLat, cfg.centerLon)
         : { east: 0, north: 0 };
       const altFt = ac.altBaro ?? ac.altGeom ?? 0;
       let tr = this.tracks.get(ac.hex);
@@ -416,6 +437,7 @@ export class Renderer {
   private sampleAt(tr: Track, tt: number, cfg: Config): GroundSample | null {
     const h = tr.history;
     if (h.length === 0) return null;
+    if (tr.ac.hex === this.followHex) return { m: { east: 0, north: 0 }, altFt: h[h.length - 1].altFt };
     if (tt <= h[0].t) return { m: h[0].m, altFt: h[0].altFt };
     const lastS = h[h.length - 1];
     if (tt >= lastS.t) {
