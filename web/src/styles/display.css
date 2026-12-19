@@ -116,14 +116,13 @@ body,
 
 .aircraft-follow {
   position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 12px;
+  right: 12px;
   width: max-content;
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 92px);
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   z-index: 20;
@@ -142,9 +141,10 @@ body,
   border-radius: 5px;
   background: #141d2a;
 }
-.aircraft-follow input { width: 10em; cursor: text; }
+.aircraft-follow input { width: 10em; max-width: 100%; cursor: text; }
 .aircraft-follow button { cursor: pointer; }
 .aircraft-follow :focus-visible { outline: 3px solid #acd6ff; outline-offset: 2px; }
-@media (max-width: 520px) {
-  .aircraft-follow { bottom: 52px; }
+.aircraft-follow ~ .reconnect {
+  top: 42px;
+  bottom: auto;
 }
