@@ -423,7 +423,11 @@ export function Display() {
           <span role="status">{state.follow.live ? `Following ${state.follow.tail}` :
             state.follow.fix ? `Signal lost for ${state.follow.tail} · last known area` :
               `Waiting for ${state.follow.tail} · no live position yet`}</span>
-          <button ref={returnButton} type="button" onClick={() => { setSelected(null); conn.followAircraft(null); }}>
+          <button key="return" ref={returnButton} type="button" onClick={(event) => {
+            event.preventDefault();
+            setSelected(null);
+            conn.followAircraft(null);
+          }}>
             Return to airport
           </button>
         </> : <>
@@ -432,7 +436,7 @@ export function Display() {
               setTailInput(event.target.value.toUpperCase());
               setTailError("");
             }} />
-          <button ref={searchButton} type="submit">Follow</button>
+          <button key="follow" ref={searchButton} type="submit">Follow</button>
           {tailError && <span role="alert">{tailError}</span>}
         </>}
       </form>}
