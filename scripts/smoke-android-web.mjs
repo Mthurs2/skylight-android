@@ -11,6 +11,7 @@ let aircraftRequests = 0;
 let failNext = false;
 let targetLat = 42.25;
 let targetVisible = true;
+let failRegistration = false;
 const pointCenters = [];
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -31,6 +32,9 @@ const server = createServer(async (req, res) => {
         return;
       }
       if (upstream.pathname === "/api/v2/registration/N123AB") {
+        if (failRegistration) {
+          res.writeHead(503); res.end(); return;
+        }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ac: targetVisible ? [{
           hex: "a01001", r: "N123AB", lat: targetLat, lon: -74.75, alt_baro: 9000,
@@ -137,8 +141,13 @@ try {
   assert.deepEqual(pointCenters.at(-1), [42.33, -74.75]);
   await page.mouse.click(640, 360);
   await page.locator(".plane-card").getByText("N123AB", { exact: true }).first().waitFor();
-  targetVisible = false;
+  // Only the registration endpoint fails. The camera and nearby traffic must survive.
+  failRegistration = true;
   await page.getByText(/Signal lost for N123AB/).waitFor();
+  await page.locator(".hud").getByText(/1 ac/).waitFor();
+  assert.equal(await page.getByText("Feed unavailable; retrying").count(), 0);
+  failRegistration = false;
+  targetVisible = false;
   assert.deepEqual(pointCenters.at(-1), [42.33, -74.75], "no live fix should retain last known area");
   assert.equal(await page.evaluate(() => window.dispatchEvent(new Event("skylight-back", { cancelable: true }))), false);
   await tail.waitFor();
@@ -153,7 +162,9 @@ try {
   await tail.press("Enter");
   await page.getByText("Following UPS5195", { exact: true }).waitFor();
   assert.deepEqual(pointCenters.at(-1), [41.12, -73.52], "callsign centers on the live aircraft");
-  await page.getByRole("button", { name: "Return to airport" }).click();
+  const back = page.getByRole("button", { name: "Return to airport" });
+  assert.equal(await back.evaluate((button) => button === document.activeElement), true);
+  await page.keyboard.press("Enter");
   await tail.waitFor();
   assert.ok(aircraftRequests >= 3);
   assert.deepEqual(errors, []);

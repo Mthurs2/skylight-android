@@ -26,6 +26,7 @@ export class AndroidConnection {
   private count = 0;
   private follow: AircraftFollow | null = null;
   private followLookupIndex = 0;
+  private followRetryAt = 0;
   private nextAdsbAt = 0;
   private lastAttempt = -Infinity;
   private nextAllowed = 0;
@@ -68,6 +69,7 @@ export class AndroidConnection {
     this.pause();
     const clearTraffic = this.follow?.fix != null;
     this.followLookupIndex = 0;
+    this.followRetryAt = 0;
     this.follow = registration ? { tail: registration, fix: null, live: false } : null;
     if (clearTraffic) {
       this.count = 0;
@@ -109,6 +111,36 @@ export class AndroidConnection {
     const minimum = pollSeconds(this.config.androidPollSeconds) * 1000;
     this.timer = setTimeout(() => { void this.poll(); }, Math.max(0, delay, this.lastAttempt + minimum - now, this.nextAllowed - now));
   }
+  private async lookupFollow(following: AircraftFollow, signal: AbortSignal): Promise<AircraftFollow> {
+    const unavailable = { ...following, live: false };
+    if (Date.now() < this.followRetryAt) return unavailable;
+    await this.paceAdsb(signal);
+    const targetRequest = new AbortController();
+    const abort = () => targetRequest.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+    const deadline = setTimeout(abort, 4_000);
+    try {
+      const lookups = androidFollowLookups(following.tail);
+      const fix = await fetchAndroidFollow(following.tail, targetRequest.signal, lookups[this.followLookupIndex]);
+      if (targetRequest.signal.aborted) throw new DOMException("Aborted", "AbortError");
+      if (!fix && !following.fix) this.followLookupIndex = (this.followLookupIndex + 1) % lookups.length;
+      return { tail: following.tail, fix: fix ?? following.fix, live: fix !== null };
+    } catch (error: unknown) {
+      const status = (error as { status?: number } | null)?.status;
+      // Rate limiting and access denial can apply to both endpoints. Preserve
+      // the shared backoff; a bad response or outage only on lookup is local.
+      if (signal.aborted || status === 429 || status === 401 || status === 403) throw error;
+      const retry = (error as { retryAfterMs?: number } | null)?.retryAfterMs;
+      this.followRetryAt = Date.now() + Math.max(10_000,
+        typeof retry === "number" && Number.isFinite(retry) ? retry : 0);
+      return unavailable;
+    } finally {
+      clearTimeout(deadline);
+      signal.removeEventListener("abort", abort);
+    }
+  }
+
   private async poll(): Promise<void> {
     if (!this.running || this.request || document.hidden) return;
     const request = new AbortController();
@@ -118,17 +150,8 @@ export class AndroidConnection {
     let delay = 0;
     try {
       const following = this.follow;
-      let nextFollow = following;
-      if (following) {
-        await this.paceAdsb(request.signal);
-        const lookups = androidFollowLookups(following.tail);
-        const fix = await fetchAndroidFollow(following.tail, request.signal, lookups[this.followLookupIndex]);
-        if (this.request !== request) return;
-        // If the first interpretation has no live position, try the other on
-        // the next scheduled cycle. Once found, stick with that lookup kind.
-        if (!fix && !following.fix) this.followLookupIndex = (this.followLookupIndex + 1) % lookups.length;
-        nextFollow = { tail: following.tail, fix: fix ?? following.fix, live: fix !== null };
-      }
+      const nextFollow = following ? await this.lookupFollow(following, request.signal) : null;
+      if (this.request !== request) return;
       const center = nextFollow?.fix;
       const view = center?.lat != null && center.lon != null
         ? { ...this.config, centerLat: center.lat, centerLon: center.lon }
